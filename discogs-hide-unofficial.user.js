@@ -3,6 +3,7 @@
 // @namespace    local.discogs.hide-unofficial
 // @version      1.0.0
 // @description  Hides unofficial releases from a Discogs Master release version list.
+// @license      MIT
 // @match        https://www.discogs.com/master/*
 // @run-at       document-idle
 // @grant        none

@@ -26,3 +26,7 @@ A detecção depende do texto e da estrutura HTML que o Discogs apresenta. Se o 
 ## Sugestões e contribuições
 
 Estou aberto a sugestões, relatos de problemas e melhorias. Você pode abrir uma [issue](https://github.com/dxnnie/discogs-hide-unofficial-releases/issues) para compartilhar uma ideia ou descrever um problema. Contribuições também são bem-vindas por pull request; para mudanças maiores, abra uma issue antes para alinharmos a abordagem.
+
+## Licença
+
+Distribuído sob a licença MIT. Consulte o arquivo [LICENSE](LICENSE) para o texto completo.
