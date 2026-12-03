@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discogs: Hide Unofficial Releases
 // @namespace    local.discogs.hide-unofficial
-// @version      1.0.2
+// @version      1.0.3
 // @description  Hides unofficial releases from a Discogs Master release version list.
 // @license      MIT
 // @match        https://www.discogs.com/master/*
@@ -72,26 +72,33 @@
     return row === link ? link.parentElement : row;
   }
 
+  function collectReleaseLinks(node) {
+    if (!(node instanceof Element)) return [];
+
+    const links = node instanceof HTMLAnchorElement ? [node] : [];
+    links.push(...node.querySelectorAll('a[href]'));
+    return links.filter(isReleaseLink);
+  }
+
   function updateNotice(container) {
     const hiddenCount = container.querySelectorAll(`[${hiddenAttribute}="true"]`).length;
     let notice = container.querySelector(`[${noticeAttribute}="true"]`);
-    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-    let countNode = null;
-    while (walker.nextNode()) {
-      const countText = walker.currentNode.textContent.trim();
-      if (/\b\d[\d,]*\s+versions?\b/i.test(countText)
-        || /\b\d[\d,]*\s+of\s+\d[\d,]*\s+results?\b/i.test(countText)) {
-        countNode = walker.currentNode;
-        break;
-      }
-    }
-
-    const heading = [...document.querySelectorAll('h1, h2, h3, h4, [role="heading"]')]
-      .find((element) => element.textContent.trim() === 'Versions');
-    const anchor = countNode ?? heading;
-    if (!anchor) return;
 
     if (!notice) {
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      let anchor = null;
+      while (walker.nextNode()) {
+        const countText = walker.currentNode.textContent.trim();
+        if (/\b\d[\d,]*\s+versions?\b/i.test(countText)
+          || /\b\d[\d,]*\s+of\s+\d[\d,]*\s+results?\b/i.test(countText)) {
+          anchor = walker.currentNode;
+          break;
+        }
+      }
+      anchor ??= [...container.querySelectorAll('h1, h2, h3, h4, [role="heading"]')]
+        .find((element) => element.textContent.trim() === 'Versions');
+      if (!anchor) return;
+
       notice = document.createElement('span');
       notice.setAttribute(noticeAttribute, 'true');
       const noticeText = document.createElement('span');
@@ -118,9 +125,8 @@
     toggle.setAttribute('aria-pressed', String(showHiddenReleases));
   }
 
-  function filterVersions(container) {
-    const releaseLinks = [...container.querySelectorAll('a[href]')].filter(isReleaseLink);
-
+  function filterVersions(container, roots = [container]) {
+    const releaseLinks = roots.flatMap(collectReleaseLinks);
     for (const link of releaseLinks) {
       const row = findVersionRow(link, container);
       if (!row || row.hasAttribute(processedAttribute)) continue;
@@ -140,8 +146,27 @@
     if (!container) return false;
 
     filterVersions(container);
-    const observer = new MutationObserver(() => filterVersions(container));
-    observer.observe(container, { childList: true, subtree: true, characterData: true });
+    const observer = new MutationObserver((records) => {
+      const addedNodes = [];
+      let versionListChanged = false;
+
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (collectReleaseLinks(node).length > 0) {
+            addedNodes.push(node);
+            versionListChanged = true;
+          }
+        }
+        for (const node of record.removedNodes) {
+          if (collectReleaseLinks(node).length > 0) versionListChanged = true;
+        }
+      }
+
+      if (!versionListChanged) return;
+      if (addedNodes.length > 0) filterVersions(container, addedNodes);
+      else updateNotice(container);
+    });
+    observer.observe(container, { childList: true, subtree: true });
     return true;
   }
 
