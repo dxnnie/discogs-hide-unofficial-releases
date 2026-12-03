@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discogs: Hide Unofficial Releases
 // @namespace    local.discogs.hide-unofficial
-// @version      1.0.1
+// @version      1.0.2
 // @description  Hides unofficial releases from a Discogs Master release version list.
 // @license      MIT
 // @match        https://www.discogs.com/master/*
@@ -16,11 +16,16 @@
   const hiddenAttribute = 'data-discogs-unofficial-hidden';
   const processedAttribute = 'data-discogs-unofficial-checked';
   const noticeAttribute = 'data-discogs-unofficial-notice';
+  const noticeTextAttribute = 'data-discogs-unofficial-notice-text';
+  const toggleAttribute = 'data-discogs-unofficial-toggle';
+  let showHiddenReleases = false;
 
   const style = document.createElement('style');
   style.textContent = `
-    [${hiddenAttribute}="true"] { display: none !important; }
-    [${noticeAttribute}="true"] { color: #000; font-weight: 400; margin-left: 8px; }
+    [${hiddenAttribute}="true"][hidden] { display: none !important; }
+    [${noticeAttribute}="true"] { display: inline-flex; align-items: center; gap: 8px; color: #000; font-weight: 400; margin-left: 8px; }
+    [${toggleAttribute}="true"] { padding: 2px 6px; color: #000; background: #fff; border: 1px solid #888; cursor: pointer; font: inherit; }
+    [${toggleAttribute}="true"]:disabled { cursor: default; opacity: 0.6; }
   `;
   document.head.append(style);
 
@@ -70,31 +75,47 @@
   function updateNotice(container) {
     const hiddenCount = container.querySelectorAll(`[${hiddenAttribute}="true"]`).length;
     let notice = container.querySelector(`[${noticeAttribute}="true"]`);
-
-    if (hiddenCount === 0) {
-      notice?.remove();
-      return;
-    }
-
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     let countNode = null;
     while (walker.nextNode()) {
       const countText = walker.currentNode.textContent.trim();
-      if (/^\d[\d,]*\s+versions?$/i.test(countText)
-        || /^\d[\d,]*\s+of\s+\d[\d,]*\s+results?$/i.test(countText)) {
+      if (/\b\d[\d,]*\s+versions?\b/i.test(countText)
+        || /\b\d[\d,]*\s+of\s+\d[\d,]*\s+results?\b/i.test(countText)) {
         countNode = walker.currentNode;
         break;
       }
     }
-    if (!countNode) return;
 
-    const noticeText = `${hiddenCount} unofficial release${hiddenCount === 1 ? '' : 's'} hidden`;
+    const heading = [...document.querySelectorAll('h1, h2, h3, h4, [role="heading"]')]
+      .find((element) => element.textContent.trim() === 'Versions');
+    const anchor = countNode ?? heading;
+    if (!anchor) return;
+
     if (!notice) {
       notice = document.createElement('span');
       notice.setAttribute(noticeAttribute, 'true');
-      countNode.after(notice);
+      const noticeText = document.createElement('span');
+      noticeText.setAttribute(noticeTextAttribute, 'true');
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.setAttribute(toggleAttribute, 'true');
+      toggle.addEventListener('click', () => {
+        showHiddenReleases = !showHiddenReleases;
+        container.querySelectorAll(`[${hiddenAttribute}="true"]`).forEach((row) => {
+          row.hidden = !showHiddenReleases;
+        });
+        updateNotice(container);
+      });
+      notice.append(noticeText, toggle);
+      anchor.after(notice);
     }
-    if (notice.textContent !== noticeText) notice.textContent = noticeText;
+
+    const status = notice.querySelector(`[${noticeTextAttribute}="true"]`);
+    const toggle = notice.querySelector(`[${toggleAttribute}="true"]`);
+    status.textContent = `${hiddenCount} unofficial release${hiddenCount === 1 ? '' : 's'} ${showHiddenReleases ? 'shown' : 'hidden'}`;
+    toggle.textContent = showHiddenReleases ? 'Hide hidden releases' : 'Show hidden releases';
+    toggle.disabled = hiddenCount === 0;
+    toggle.setAttribute('aria-pressed', String(showHiddenReleases));
   }
 
   function filterVersions(container) {
@@ -107,6 +128,7 @@
       row.setAttribute(processedAttribute, 'true');
       if (row.textContent.includes(unofficialLabel)) {
         row.setAttribute(hiddenAttribute, 'true');
+        row.hidden = !showHiddenReleases;
       }
     }
 
@@ -119,7 +141,7 @@
 
     filterVersions(container);
     const observer = new MutationObserver(() => filterVersions(container));
-    observer.observe(container, { childList: true, subtree: true });
+    observer.observe(container, { childList: true, subtree: true, characterData: true });
     return true;
   }
 
