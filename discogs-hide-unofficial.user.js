@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discogs: Hide Unofficial Releases
 // @namespace    local.discogs.hide-unofficial
-// @version      1.0.0
+// @version      1.0.1
 // @description  Hides unofficial releases from a Discogs Master release version list.
 // @license      MIT
 // @match        https://www.discogs.com/master/*
@@ -79,7 +79,9 @@
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     let countNode = null;
     while (walker.nextNode()) {
-      if (/^\d+\s+versions?$/i.test(walker.currentNode.textContent.trim())) {
+      const countText = walker.currentNode.textContent.trim();
+      if (/^\d[\d,]*\s+versions?$/i.test(countText)
+        || /^\d[\d,]*\s+of\s+\d[\d,]*\s+results?$/i.test(countText)) {
         countNode = walker.currentNode;
         break;
       }
