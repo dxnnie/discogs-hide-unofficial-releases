@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discogs: Hide Unofficial Releases
 // @namespace    local.discogs.hide-unofficial
-// @version      1.0.3
+// @version      1.0.4
 // @description  Hides unofficial releases from a Discogs Master release version list.
 // @license      MIT
 // @match        https://www.discogs.com/master/*
@@ -25,7 +25,6 @@
     [${hiddenAttribute}="true"][hidden] { display: none !important; }
     [${noticeAttribute}="true"] { display: inline-flex; align-items: center; gap: 8px; color: #000; font-weight: 400; margin-left: 8px; }
     [${toggleAttribute}="true"] { padding: 2px 6px; color: #000; background: #fff; border: 1px solid #888; cursor: pointer; font: inherit; }
-    [${toggleAttribute}="true"]:disabled { cursor: default; opacity: 0.6; }
   `;
   document.head.append(style);
 
@@ -84,6 +83,11 @@
     const hiddenCount = container.querySelectorAll(`[${hiddenAttribute}="true"]`).length;
     let notice = container.querySelector(`[${noticeAttribute}="true"]`);
 
+    if (hiddenCount === 0) {
+      notice?.remove();
+      return;
+    }
+
     if (!notice) {
       const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
       let anchor = null;
@@ -121,7 +125,6 @@
     const toggle = notice.querySelector(`[${toggleAttribute}="true"]`);
     status.textContent = `${hiddenCount} unofficial release${hiddenCount === 1 ? '' : 's'} ${showHiddenReleases ? 'shown' : 'hidden'}`;
     toggle.textContent = showHiddenReleases ? 'Hide hidden releases' : 'Show hidden releases';
-    toggle.disabled = hiddenCount === 0;
     toggle.setAttribute('aria-pressed', String(showHiddenReleases));
   }
 
