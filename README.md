@@ -16,6 +16,7 @@ Userscript para ocultar lançamentos marcados como **Unofficial Release** na lis
 - Oculta a linha quando o formato dessa versão contém exatamente `Unofficial Release`.
 - Mostra a contagem e o botão de alternância quando pelo menos uma versão foi ocultada.
 - Permite mostrar temporariamente as versões ocultadas ou escondê-las novamente.
+- Processa releases em pequenos lotes ociosos e atualiza a contagem progressivamente, sem bloquear a página durante a varredura inicial.
 - Observa alterações na lista e processa releases adicionados sem reexaminar toda a seção quando os filtros nativos mudam.
 
 O contador reflete as versões carregadas na lista, não necessariamente todas as versões do Master de uma só vez. O script apenas altera a apresentação da página no seu navegador. Ele não modifica dados no Discogs, não faz requisições adicionais e não precisa de uma chave da API.
