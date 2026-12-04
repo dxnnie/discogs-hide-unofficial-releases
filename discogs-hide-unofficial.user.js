@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discogs: Hide Unofficial Releases
 // @namespace    local.discogs.hide-unofficial
-// @version      1.0.5
+// @version      1.0.6
 // @description  Hides unofficial releases from a Discogs Master release version list.
 // @license      MIT
 // @match        https://www.discogs.com/master/*
@@ -14,10 +14,10 @@
 
   const unofficialLabel = 'Unofficial Release';
   const hiddenAttribute = 'data-discogs-unofficial-hidden';
-  const processedAttribute = 'data-discogs-unofficial-checked';
   const noticeAttribute = 'data-discogs-unofficial-notice';
   const noticeTextAttribute = 'data-discogs-unofficial-notice-text';
   const toggleAttribute = 'data-discogs-unofficial-toggle';
+  const batchBudgetMs = 10;
   const hiddenRows = new Set();
   let showHiddenReleases = false;
 
@@ -38,49 +38,136 @@
     return link.pathname.match(/\/release\/(\d+)/)?.[1] ?? null;
   }
 
+  function hasReleaseLink(element) {
+    const links = element.getElementsByTagName('a');
+    for (let i = 0; i < links.length; i++) {
+      if (isReleaseLink(links[i])) return true;
+    }
+    return false;
+  }
+
+  function elementHasOtherReleaseId(element, releaseId) {
+    if (isReleaseLink(element)) {
+      const candidateId = getReleaseId(element);
+      if (candidateId && candidateId !== releaseId) return true;
+    }
+
+    const links = element.getElementsByTagName('a');
+    for (let i = 0; i < links.length; i++) {
+      const candidate = links[i];
+      if (!isReleaseLink(candidate)) continue;
+      const candidateId = getReleaseId(candidate);
+      if (candidateId && candidateId !== releaseId) return true;
+    }
+
+    return false;
+  }
+
   function findVersionsContainer() {
     const headings = [...document.querySelectorAll('h1, h2, h3, h4, [role="heading"]')];
     const heading = headings.find((element) => element.textContent.trim() === 'Versions');
     if (!heading) return null;
 
     for (let ancestor = heading.parentElement; ancestor; ancestor = ancestor.parentElement) {
-      if ([...ancestor.querySelectorAll('a[href*="/release/"]')].some(isReleaseLink)) {
-        return ancestor;
-      }
       if (ancestor === document.body) break;
+      if (heading.tagName !== 'H1' && ancestor.querySelector('h1')) break;
+      if (hasReleaseLink(ancestor)) {
+        return { container: ancestor, heading };
+      }
     }
 
     return null;
   }
 
-  function findVersionRow(link, container) {
+  function findVersionRow(link, container, heading) {
     const releaseId = getReleaseId(link);
     if (!releaseId) return null;
 
     let row = link;
+    let child = link;
     for (let ancestor = link.parentElement; ancestor && ancestor !== container; ancestor = ancestor.parentElement) {
-      const releaseIds = new Set(
-        [...ancestor.querySelectorAll('a[href*="/release/"]')]
-          .filter(isReleaseLink)
-          .map(getReleaseId)
-          .filter(Boolean),
-      );
-      if (releaseIds.size > 1) break;
-      if (releaseIds.size === 1 && releaseIds.has(releaseId)) row = ancestor;
+      if (heading && ancestor.contains(heading)) break;
+
+      let hasOther = false;
+      for (const sibling of ancestor.children) {
+        if (sibling === child) continue;
+        if (elementHasOtherReleaseId(sibling, releaseId)) {
+          hasOther = true;
+          break;
+        }
+      }
+      if (hasOther) break;
+
+      row = ancestor;
+      child = ancestor;
     }
 
     return row === link ? link.parentElement : row;
+  }
+
+  function findEnclosingReleaseLink(node, container, heading) {
+    let element = node instanceof Element ? node : node.parentElement;
+    while (element && element !== container) {
+      if (heading && element.contains(heading)) return null;
+
+      let firstLink = null;
+      let firstReleaseId = null;
+      let multipleReleaseIds = false;
+      const links = element.getElementsByTagName('a');
+      for (let i = 0; i < links.length; i++) {
+        const candidate = links[i];
+        if (!isReleaseLink(candidate)) continue;
+        const candidateId = getReleaseId(candidate);
+        if (!candidateId) continue;
+
+        if (!firstReleaseId) {
+          firstLink = candidate;
+          firstReleaseId = candidateId;
+        } else if (candidateId !== firstReleaseId) {
+          multipleReleaseIds = true;
+          break;
+        }
+      }
+
+      if (multipleReleaseIds) return null;
+      if (firstLink) return firstLink;
+      element = element.parentElement;
+    }
+
+    return null;
   }
 
   function collectReleaseLinks(node) {
     if (!(node instanceof Element)) return [];
 
     const links = node instanceof HTMLAnchorElement ? [node] : [];
-    links.push(...node.querySelectorAll('a[href*="/release/"]'));
+    const descendants = node.getElementsByTagName('a');
+    for (let i = 0; i < descendants.length; i++) {
+      links.push(descendants[i]);
+    }
     return links.filter(isReleaseLink);
   }
 
-  function updateNotice(container) {
+  function evaluateRow(row) {
+    if (row.textContent.includes(unofficialLabel)) {
+      row.setAttribute(hiddenAttribute, 'true');
+      row.hidden = !showHiddenReleases;
+      hiddenRows.add(row);
+      return;
+    }
+
+    if (row.hasAttribute(hiddenAttribute)) {
+      row.removeAttribute(hiddenAttribute);
+      row.hidden = false;
+      hiddenRows.delete(row);
+    }
+  }
+
+  function updateNotice(container, heading) {
+    for (const row of hiddenRows) {
+      if (!container.contains(row)) hiddenRows.delete(row);
+    }
+
     const hiddenCount = hiddenRows.size;
     let notice = container.querySelector(`[${noticeAttribute}="true"]`);
 
@@ -100,8 +187,7 @@
           break;
         }
       }
-      anchor ??= [...container.querySelectorAll('h1, h2, h3, h4, [role="heading"]')]
-        .find((element) => element.textContent.trim() === 'Versions');
+      anchor ??= heading;
       if (!anchor) return;
 
       notice = document.createElement('span');
@@ -116,7 +202,7 @@
         hiddenRows.forEach((row) => {
           row.hidden = !showHiddenReleases;
         });
-        updateNotice(container);
+        updateNotice(container, heading);
       });
       notice.append(noticeText, toggle);
       anchor.after(notice);
@@ -124,66 +210,61 @@
 
     const status = notice.querySelector(`[${noticeTextAttribute}="true"]`);
     const toggle = notice.querySelector(`[${toggleAttribute}="true"]`);
-    status.textContent = `${hiddenCount} unofficial release${hiddenCount === 1 ? '' : 's'} ${showHiddenReleases ? 'shown' : 'hidden'}`;
-    toggle.textContent = showHiddenReleases ? 'Hide hidden releases' : 'Show hidden releases';
-    toggle.setAttribute('aria-pressed', String(showHiddenReleases));
+    const nextStatus = `${hiddenCount} unofficial release${hiddenCount === 1 ? '' : 's'} ${showHiddenReleases ? 'shown' : 'hidden'}`;
+    const nextToggle = showHiddenReleases ? 'Hide hidden releases' : 'Show hidden releases';
+    const nextPressed = String(showHiddenReleases);
+
+    if (status.textContent !== nextStatus) status.textContent = nextStatus;
+    if (toggle.textContent !== nextToggle) toggle.textContent = nextToggle;
+    if (toggle.getAttribute('aria-pressed') !== nextPressed) {
+      toggle.setAttribute('aria-pressed', nextPressed);
+    }
   }
 
   function start() {
-    const container = findVersionsContainer();
-    if (!container) return false;
+    const found = findVersionsContainer();
+    if (!found) return null;
 
+    const { container, heading } = found;
     const pendingLinks = [];
     const queuedLinks = new Set();
     let queueIndex = 0;
     let batchScheduled = false;
-
-    function processReleaseLink(link) {
-      if (!container.contains(link)) return;
-
-      const row = findVersionRow(link, container);
-      if (!row) return;
-      if (row.hasAttribute(processedAttribute)) {
-        if (row.hasAttribute(hiddenAttribute)) {
-          hiddenRows.add(row);
-          row.hidden = !showHiddenReleases;
-        }
-        return;
-      }
-
-      row.setAttribute(processedAttribute, 'true');
-      if (!row.textContent.includes(unofficialLabel)) return;
-
-      row.setAttribute(hiddenAttribute, 'true');
-      row.hidden = !showHiddenReleases;
-      hiddenRows.add(row);
-    }
+    let disposed = false;
 
     function processBatch() {
       batchScheduled = false;
-      const deadline = performance.now() + 6;
-      let processed = 0;
+      if (disposed || !container.isConnected) return;
 
-      while (queueIndex < pendingLinks.length && processed < 12 && performance.now() < deadline) {
+      const deadline = performance.now() + batchBudgetMs;
+      const batchRows = new Set();
+
+      while (queueIndex < pendingLinks.length) {
         const link = pendingLinks[queueIndex++];
         queuedLinks.delete(link);
-        processReleaseLink(link);
-        processed++;
+        if (!container.contains(link)) continue;
+
+        const row = findVersionRow(link, container, heading);
+        if (!row || batchRows.has(row)) continue;
+        batchRows.add(row);
+        evaluateRow(row);
+
+        if (performance.now() >= deadline) break;
       }
 
-      if (queueIndex === pendingLinks.length) {
+      if (queueIndex >= pendingLinks.length) {
         pendingLinks.length = 0;
         queueIndex = 0;
       }
-      updateNotice(container);
+      updateNotice(container, heading);
       scheduleBatch();
     }
 
     function scheduleBatch() {
-      if (batchScheduled || queueIndex === pendingLinks.length) return;
+      if (disposed || batchScheduled || queueIndex >= pendingLinks.length) return;
       batchScheduled = true;
-      if (typeof window.requestIdleCallback === 'function') {
-        window.requestIdleCallback(processBatch, { timeout: 100 });
+      if (!document.hidden && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(processBatch);
       } else {
         window.setTimeout(processBatch, 0);
       }
@@ -198,36 +279,81 @@
       scheduleBatch();
     }
 
+    function isNoticeElement(node) {
+      return node instanceof Element && node.hasAttribute(noticeAttribute);
+    }
+
+    function isInsideNotice(node) {
+      const element = node instanceof Element ? node : node.parentElement;
+      return Boolean(element?.closest(`[${noticeAttribute}="true"]`));
+    }
+
     const observer = new MutationObserver((records) => {
       const addedLinks = [];
-      let removedRelease = false;
+      let listRemoved = false;
 
       for (const record of records) {
-        for (const node of record.addedNodes) {
-          addedLinks.push(...collectReleaseLinks(node));
+        if (isInsideNotice(record.target)) continue;
+
+        if (record.type === 'characterData') {
+          const link = findEnclosingReleaseLink(record.target, container, heading);
+          if (link) addedLinks.push(link);
+          continue;
         }
+
+        let addedLinkInRecord = false;
+        let hasNonNoticeAddition = false;
+        for (const node of record.addedNodes) {
+          if (isNoticeElement(node)) continue;
+          hasNonNoticeAddition = true;
+          const links = collectReleaseLinks(node);
+          if (links.length > 0) {
+            addedLinks.push(...links);
+            addedLinkInRecord = true;
+          }
+        }
+
+        if (!addedLinkInRecord && hasNonNoticeAddition) {
+          const link = findEnclosingReleaseLink(record.target, container, heading);
+          if (link) addedLinks.push(link);
+        }
+
         for (const node of record.removedNodes) {
-          if (collectReleaseLinks(node).length > 0) removedRelease = true;
+          if (!isNoticeElement(node)) {
+            listRemoved = true;
+            break;
+          }
         }
       }
 
       enqueueLinks(addedLinks);
-      if (!removedRelease) return;
-
-      for (const row of hiddenRows) {
-        if (!container.contains(row)) hiddenRows.delete(row);
+      if (listRemoved && hiddenRows.size > 0) {
+        updateNotice(container, heading);
       }
-      updateNotice(container);
     });
-    observer.observe(container, { childList: true, subtree: true });
+    observer.observe(container, { childList: true, subtree: true, characterData: true });
     enqueueLinks(collectReleaseLinks(container));
-    return true;
+
+    return {
+      container,
+      cleanup() {
+        disposed = true;
+        observer.disconnect();
+        pendingLinks.length = 0;
+        queuedLinks.clear();
+        hiddenRows.clear();
+      },
+    };
   }
 
-  if (!start()) {
-    const observer = new MutationObserver(() => {
-      if (start()) observer.disconnect();
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-  }
+  let activeInstance = start();
+  const rootObserver = new MutationObserver(() => {
+    if (activeInstance && activeInstance.container.isConnected) return;
+    if (activeInstance) {
+      activeInstance.cleanup();
+      activeInstance = null;
+    }
+    activeInstance = start();
+  });
+  rootObserver.observe(document.body, { childList: true, subtree: true });
 })();

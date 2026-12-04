@@ -18,7 +18,7 @@ Userscript to hide releases marked as **Unofficial Release** in the versions lis
 - Hides the row when that version's format contains the exact text `Unofficial Release`.
 - Displays a counter and a toggle button once at least one version has been hidden.
 - Lets you temporarily show hidden versions or hide them again.
-- Processes releases in small idle batches and updates the counter progressively without blocking the page during the initial scan.
+- Processes releases in small non-blocking batches and updates the counter progressively without blocking the page during the initial scan.
 - Watches for list changes and processes newly added releases without rescanning the entire section when native filters change.
 
 The counter reflects the versions currently loaded in the list, not necessarily all versions of the Master at once. The script only modifies how the page is displayed in your browser. It does not change data on Discogs, makes no additional requests, and does not require an API key.
