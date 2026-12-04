@@ -1,34 +1,34 @@
 # Discogs: Hide Unofficial Releases
 
-Userscript para ocultar lançamentos marcados como **Unofficial Release** na lista de versões de uma página Master do Discogs.
+Userscript to hide releases marked as **Unofficial Release** in the versions list of a Discogs Master page.
 
-## Instalação
+## Installation
 
-1. Instale a extensão [Tampermonkey](https://www.tampermonkey.net/) no navegador.
-2. Abra [o arquivo do userscript](https://raw.githubusercontent.com/dxnnie/discogs-hide-unofficial-releases/main/discogs-hide-unofficial.user.js).
-3. Confirme a instalação no Tampermonkey.
-4. Abra ou recarregue uma página Master no Discogs.
+1. Install the [Tampermonkey](https://www.tampermonkey.net/) browser extension.
+2. Open [the userscript file](https://raw.githubusercontent.com/dxnnie/discogs-hide-unofficial-releases/main/discogs-hide-unofficial.user.js).
+3. Confirm the installation in Tampermonkey.
+4. Open or reload a Discogs Master page.
 
-## O que ele faz
+## What It Does
 
-- Atua somente em URLs `https://www.discogs.com/master/*`.
-- Procura a seção **Versions** e examina o texto de cada linha que contém um link de release.
-- Oculta a linha quando o formato dessa versão contém exatamente `Unofficial Release`.
-- Mostra a contagem e o botão de alternância quando pelo menos uma versão foi ocultada.
-- Permite mostrar temporariamente as versões ocultadas ou escondê-las novamente.
-- Processa releases em pequenos lotes ociosos e atualiza a contagem progressivamente, sem bloquear a página durante a varredura inicial.
-- Observa alterações na lista e processa releases adicionados sem reexaminar toda a seção quando os filtros nativos mudam.
+- Runs only on `https://www.discogs.com/master/*` URLs.
+- Looks for the **Versions** section and inspects the text of each row containing a release link.
+- Hides the row when that version's format contains the exact text `Unofficial Release`.
+- Displays a counter and a toggle button once at least one version has been hidden.
+- Lets you temporarily show hidden versions or hide them again.
+- Processes releases in small idle batches and updates the counter progressively without blocking the page during the initial scan.
+- Watches for list changes and processes newly added releases without rescanning the entire section when native filters change.
 
-O contador reflete as versões carregadas na lista, não necessariamente todas as versões do Master de uma só vez. O script apenas altera a apresentação da página no seu navegador. Ele não modifica dados no Discogs, não faz requisições adicionais e não precisa de uma chave da API.
+The counter reflects the versions currently loaded in the list, not necessarily all versions of the Master at once. The script only modifies how the page is displayed in your browser. It does not change data on Discogs, makes no additional requests, and does not require an API key.
 
-## Limites
+## Limitations
 
-A detecção depende do texto e da estrutura HTML que o Discogs apresenta. Se o site mudar a marcação da seção **Versions** ou a forma de exibir os formatos, o userscript pode precisar de ajustes. Só são filtradas versões cuja linha contém a descrição exata `Unofficial Release`; termos em reviews, notas ou outros lugares não são usados como critério.
+Detection relies on the text and HTML structure rendered by Discogs. If the site changes the markup of the **Versions** section or how formats are displayed, the userscript may need updates. Only versions whose row contains the exact string `Unofficial Release` are filtered; terms in reviews, notes, or elsewhere are not used as criteria.
 
-## Sugestões e contribuições
+## Suggestions and Contributions
 
-Estou aberto a sugestões, relatos de problemas e melhorias. Você pode abrir uma [issue](https://github.com/dxnnie/discogs-hide-unofficial-releases/issues) para compartilhar uma ideia ou descrever um problema. Contribuições também são bem-vindas por pull request; para mudanças maiores, abra uma issue antes para alinharmos a abordagem.
+Suggestions, bug reports, and improvements are welcome. You can open an [issue](https://github.com/dxnnie/discogs-hide-unofficial-releases/issues) to share an idea or report a problem. Contributions via pull request are also welcome; for larger changes, please open an issue first to align on the approach.
 
-## Licença
+## License
 
-Distribuído sob a licença MIT. Consulte o arquivo [LICENSE](LICENSE) para o texto completo.
+Distributed under the MIT License. See [LICENSE](LICENSE) for the full text.
