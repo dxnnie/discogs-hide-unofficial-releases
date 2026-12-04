@@ -2,10 +2,12 @@
 
 Userscript to hide releases marked as **Unofficial Release** in the versions list of a Discogs Master page.
 
+[![Install from Greasy Fork](https://img.shields.io/badge/Install%20from-Greasy%20Fork-670000?style=for-the-badge)](https://update.greasyfork.org/scripts/608840/Discogs%3A%20Hide%20Unofficial%20Releases.user.js)
+
 ## Installation
 
 1. Install the [Tampermonkey](https://www.tampermonkey.net/) browser extension.
-2. Open [the userscript file](https://raw.githubusercontent.com/dxnnie/discogs-hide-unofficial-releases/main/discogs-hide-unofficial.user.js).
+2. Click the **Install from Greasy Fork** button above (or visit the [Greasy Fork script page](https://greasyfork.org/en/scripts/608840-discogs-hide-unofficial-releases) / [raw GitHub file](https://raw.githubusercontent.com/dxnnie/discogs-hide-unofficial-releases/main/discogs-hide-unofficial.user.js)).
 3. Confirm the installation in Tampermonkey.
 4. Open or reload a Discogs Master page.
 
